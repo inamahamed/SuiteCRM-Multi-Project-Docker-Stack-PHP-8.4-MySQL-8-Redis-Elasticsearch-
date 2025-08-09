@@ -1,0 +1,44 @@
+version: "3.9"
+
+networks:
+  suitecrm_net:
+    external: true
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${IMAGE_NAME:-suitecrm-web}:${IMAGE_TAG:-dev}
+    container_name: ${COMPOSE_PROJECT_NAME:-pX}-web
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      REDIS_HOST: ${REDIS_HOST:-redis-shared}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      ES_HOST: ${ES_HOST:-es-shared}
+      ES_PORT: ${ES_PORT:-9200}
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-512M}
+    ports:
+      - "${PROJECT_HTTP_PORT:-18080}:8080"
+    volumes:
+      - ./html:/var/www/html
+      - ./php:/usr/local/etc/php
+      - ./nginx:/etc/nginx/conf.d
+      - ./logs:/var/log/nginx
+      - ./php-logs:/var/log/php
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD", "php", "-r", "echo file_get_contents('http://127.0.0.1:8080/health.php');"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - suitecrm_net

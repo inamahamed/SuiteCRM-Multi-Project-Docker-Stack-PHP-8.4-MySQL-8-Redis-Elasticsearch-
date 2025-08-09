@@ -1,0 +1,60 @@
+version: "3.9"
+
+networks:
+  suitecrm_net:
+    external: true
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mysql-shared
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in .env-db}
+    ports:
+      - "${MYSQL_HOST_PORT:-3308}:3306"
+    command: [
+      "--performance_schema=ON",
+      "--innodb_file_per_table=1",
+      "--character-set-server=utf8mb4",
+      "--collation-server=utf8mb4_unicode_ci",
+      "--default_time_zone=+00:00",
+      "--binlog_expire_logs_seconds=604800",
+      "--server-id=${MYSQL_SERVER_ID:-101}",
+      "--log_bin=/var/log/mysql/mysql-bin.log",
+      "--binlog_format=ROW"
+    ]
+    volumes:
+      - /var/www/mysql:/var/lib/mysql
+      - /var/www/mysql-logs:/var/log/mysql
+      - /var/www/db/mysql/conf.d:/etc/mysql/conf.d
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -u root -p$${MYSQL_ROOT_PASSWORD} -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - suitecrm_net
+
+  redis:
+    image: redis:7
+    container_name: redis-shared
+    restart: unless-stopped
+    command: ["redis-server","--appendonly","no","--save",""]
+    networks:
+      - suitecrm_net
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.14.2
+    container_name: es-shared
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    networks:
+      - suitecrm_net
